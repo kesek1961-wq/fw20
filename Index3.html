@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>FW20 TBR Mobile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rzeczowy pulpit tradera, jak strona notowań w gazecie finansowej
+   IDEA: karta kontraktu — sygnał i wynik u góry, wykres pod spodem
+   PICTURE: wykres świecowy z poziomami TBR i znacznikami wejść/wyjść
+   COLOUR and TYPE: biel, atrament #0b0b10, zieleń sygnału #00a862 jako pas pod sygnałem; Space Grotesk + Inter
+   LAYOUT: jedna kolumna na telefonie, od 900px wykres obok statystyk */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--mut:light-dark(#5b6168,#9db3a6);
+--line:light-dark(#e3e7e5,#1d3328);--mist:light-dark(#eafaf2,#0d2419);--up:#00a862;--dn:#e5484d;--acc:#00a862;--card:light-dark(#f7f9f8,#0b1d14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.05;margin:0;font-weight:600;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;font-weight:600}
+.band{padding:clamp(18px,4vw,40px) max(5vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+.sig{background:var(--acc);color:#fff;transition:background .3s}
+.sig.short{background:var(--dn)}.sig.flat{background:#4b5560}
+.sig .row{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+.sig .big{font-size:clamp(34px,9vw,52px);font-weight:600;line-height:1}
+.sig small{font-size:14px;opacity:.9}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.figs div{padding:12px 14px;border-right:1px solid var(--line)}
+.figs b{display:block;font:600 22px "Space Grotesk",sans-serif;white-space:nowrap}.figs span{font-size:13px;color:var(--mut)}
+.grid{display:grid;gap:24px}@media(min-width:900px){.grid{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
+.fig{position:relative;height:min(58vh,440px);min-height:300px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.fig.eq{height:200px;min-height:160px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.tip{font-size:13px;color:var(--mut);min-height:20px;margin:6px 2px;font-variant-numeric:tabular-nums}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 14px}
+label{font-size:13px;color:var(--mut);display:block}
+input,select,textarea,button{font:16px Inter,sans-serif;color:var(--ink)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.note{font-size:13px;color:var(--mut)}
+.ai{background:var(--mist);border-radius:10px;padding:16px;min-height:80px;white-space:normal}
+.ai h4{margin:12px 0 4px;font:600 17px "Space Grotesk",sans-serif}.ai ul{margin:4px 0;padding-left:20px}.ai p{margin:6px 0}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+pre,.scroll{overflow-x:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;background:transparent;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.figs b{font-size:19px}}
+</style>
+</head>
+<body>
+<section class="band sig flat" id="sigBand"><div class="wrap">
+  <div class="row"><div><small id="instr">FW20 · ładowanie danych…</small><h1 id="sigTitle">Strategia TBR</h1></div>
+  <div class="big num" id="sigBig">—</div></div>
+  <small id="sigSub">Wczytaj plik ze stooq, aby policzyć sygnały.</small>
+</div></section>
+
+<div class="wrap">
+<div class="figs" id="figs"></div>
+
+<section class="band grid">
+  <div>
+    <div class="fig"><canvas id="cv" aria-label="Wykres świecowy z sygnałami"></canvas></div>
+    <div class="tip" id="tip">Dotknij wykresu, aby zobaczyć świecę.</div>
+    <div class="fig eq"><canvas id="eq" aria-label="Krzywa equity"></canvas></div>
+    <div class="tip">Equity w zł (po prowizjach 9 + 9 zł, 1 pkt = 20 zł)</div>
+  </div>
+  <div>
+    <h2>Parametry</h2>
+    <div class="ctl">
+      <div><label for="iv">Interwał</label><select id="iv"><option>5m</option><option selected>15m</option><option>30m</option><option>1H</option><option>4H</option><option>1D</option></select></div>
+      <div><label for="bars">Świec na wykresie</label><input id="bars" type="number" min="40" max="600" value="150"></div>
+      <div><label for="tp">Take Profit (pkt)</label><input id="tp" type="number" min="1" value="40"></div>
+      <div><label for="sl">Stop Loss (pkt)</label><input id="sl" type="number" min="1" value="20"></div>
+      <div><label for="no">TSL period (no)</label><input id="no" type="number" min="2" value="7"></div>
+      <div><label for="m1">Multiplier 1</label><input id="m1" type="number" min="1" value="2"></div>
+      <div><label for="m2">Multiplier 2</label><input id="m2" type="number" min="1" value="6"></div>
+    </div>
+    <div class="bar"><button id="opt" class="ghost">Optymalizuj (576 kombinacji)</button></div>
+    <div class="note" id="optInfo"></div>
+    <div class="scroll" id="optTbl"></div>
+    <details><summary>Wczytaj dane (TXT lub ZIP ze stooq)</summary>
+      <p class="note">Pojedynczy plik <code>.txt</code> albo cała paczka <code>5_pl_txt.zip</code>. Z ZIP-a strona wyciąga kontrakt o podanym symbolu.</p>
+      <div class="ctl"><div><label for="sym">Symbol</label><input id="sym" value="fw20" autocapitalize="off"></div>
+      <div><label for="file">Plik</label><input id="file" type="file" accept=".txt,.csv,.zip"></div></div>
+      <div class="note" id="loadInfo"></div>
+    </details>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Analiza Claude</h2>
+  <div class="seg" role="group" aria-label="Silnik analizy">
+    <button id="mAcc" aria-pressed="true">Claude (konto)</button><button id="mKey" aria-pressed="false">Klucz API</button>
+  </div>
+  <div id="keyBox" hidden style="margin-top:12px">
+    <div class="ctl"><div><label for="key">Klucz API Anthropic (sk-ant-…)</label><input id="key" type="password" autocomplete="off" autocapitalize="off"></div>
+    <div><label for="model">Model</label><select id="model"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select></div></div>
+    <label style="margin-top:8px"><input id="remember" type="checkbox" style="width:auto;min-height:0"> zapamiętaj klucz na tym urządzeniu</label>
+    <p class="note">Klucz trafia tylko do api.anthropic.com. Na stronie hostowanej na claude.ai to połączenie jest zablokowane — użyj wtedy „Claude (konto)”, a tryb z kluczem działa, gdy otworzysz ten plik z własnego hostingu.</p>
+  </div>
+  <div class="ctl" style="margin-top:12px"><div style="grid-column:1/-1"><label for="q">Dodatkowe pytanie (opcjonalnie)</label><input id="q" placeholder="np. czy trzymać pozycję przez weekend?"></div></div>
+  <div class="bar"><button id="ask">Analizuj rynek</button><button id="stop" class="ghost" hidden>Przerwij</button><span class="note" id="aiInfo"></span></div>
+  <div class="ai" id="aiOut" style="margin-top:12px"><p class="note">Claude dostanie ostatnie 60 świec, wskaźniki (RSI, ATR, średnie), poziomy TBR, stan strategii i wyniki backtestu. Opisze sytuację, poziomy i scenariusze, bez wydawania poleceń kupna czy sprzedaży.</p></div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Ostatnie transakcje</h2>
+  <div class="scroll" id="trades"></div>
+  <p class="note">Wyniki backtestu na danych historycznych nie gwarantują przyszłych zysków.</p>
+</section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COMM = 9, PV = 20;
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let RAW = [], B = null, R = null, sym = 'fw20', mode = 'acc', abortCtl = null;
+
+/* ---------- dane ---------- */
+function parseText(text){
+  const lines = text.trim().split(/\r?\n/); if (!lines.length) return [];
+  const hdr = lines[0].toLowerCase().replace(/[<>]/g,'').split(',').map(s=>s.trim());
+  const ix = n => hdr.findIndex(h => n.includes(h));
+  const iD = ix(['date','d']), iT = ix(['time','t']), iO = ix(['open','o']), iH = ix(['high','h']), iL = ix(['low','l']), iC = ix(['close','c']), iV = ix(['vol','volume','v']);
+  if (iD < 0 || iO < 0 || iC < 0) throw new Error('Nie rozpoznano kolumn pliku');
+  const out = [];
+  for (let k = 1; k < lines.length; k++){
+    const p = lines[k].split(','); const d = (p[iD]||'').replace(/\D/g,''); if (d.length < 8) continue;
+    const t = iT >= 0 ? (p[iT]||'').replace(/\D/g,'').padStart(6,'0') : '000000';
+    const ts = Date.UTC(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6,8), +t.slice(0,2), +t.slice(2,4));
+    out.push({t:ts, o:+p[iO], h:+p[iH], l:+p[iL], c:+p[iC], v: iV>=0 ? +p[iV]||0 : 0});
+  }
+  out.sort((a,b)=>a.t-b.t);
+  return out.filter((b,i)=>i===0 || b.t!==out[i-1].t);
+}
+async function readZip(file, name){
+  const tailLen = Math.min(file.size, 66000);
+  const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+  let e = -1; for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error('To nie jest poprawny plik ZIP');
+  const cdSize = tail.getUint32(e+12, true), cdOff = tail.getUint32(e+16, true);
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer()), dec = new TextDecoder();
+  const want = '/' + name.toLowerCase() + '.txt', found = [];
+  for (let p = 0; p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50;){
+    const meth = cd.getUint16(p+10, true), cs = cd.getUint32(p+20, true), us = cd.getUint32(p+24, true);
+    const nl = cd.getUint16(p+28, true), xl = cd.getUint16(p+30, true), cl = cd.getUint16(p+32, true), lo = cd.getUint32(p+42, true);
+    const fn = dec.decode(new Uint8Array(cd.buffer, p+46, nl));
+    if (/fw20/i.test(fn)) found.push(fn.split('/').pop());
+    if (fn.toLowerCase().endsWith(want)){
+      if (!us) throw new Error('Ten kontrakt jest w ZIP pusty');
+      const lh = new DataView(await file.slice(lo, lo+30).arrayBuffer());
+      const start = lo + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+      const blob = file.slice(start, start + cs);
+      if (meth === 0) return blob.text();
+      if (meth !== 8 || !('DecompressionStream' in window)) throw new Error('Ta przeglądarka nie rozpakuje tego ZIP');
+      return new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    p += 46 + nl + xl + cl;
+  }
+  throw new Error('Brak ' + name + '.txt w ZIP. FW20 w paczce: ' + (found.slice(0,10).join(', ') || 'brak'));
+}
+function resample(raw, iv){
+  const min = {'5m':5,'15m':15,'30m':30,'1H':60,'4H':240,'1D':1440}[iv], step = min*60000, out = [];
+  for (const b of raw){
+    const k = Math.floor(b.t/step)*step, last = out[out.length-1];
+    if (last && last.t === k){ last.h = Math.max(last.h,b.h); last.l = Math.min(last.l,b.l); last.c = b.c; last.v += b.v; }
+    else out.push({t:k, o:b.o, h:b.h, l:b.l, c:b.c, v:b.v});
+  }
+  return out;
+}
+
+/* ---------- strategia (port z fw20_app.py) ---------- */
+function TBR(H, L, period){
+  const p = Math.max(1, Math.round(period)), n = H.length, res = new Float64Array(n).fill(NaN), sup = new Float64Array(n).fill(NaN), out = new Float64Array(n);
+  for (let i = p-1; i < n; i++){ let mx = -Infinity, mn = Infinity; for (let j = i-p+1; j <= i; j++){ if (H[j]>mx) mx=H[j]; if (L[j]<mn) mn=L[j]; } res[i]=mx; sup[i]=mn; }
+  let s = 1;
+  for (let i = 0; i < n; i++){ if (i>0 && H[i] > res[i-1]) s = 1; else if (i>0 && L[i] < sup[i-1]) s = -1; out[i] = s===1 ? sup[i] : res[i]; }
+  return out;
+}
+function signals(b, no, m1, m2){
+  const H = b.map(x=>x.h), L = b.map(x=>x.l), C = b.map(x=>x.c), n = b.length;
+  const d = TBR(H,L,no), w = TBR(H,L,no*m1), m = TBR(H,L,no*m2);
+  const S = {d, w, m, buy:new Uint8Array(n), short:new Uint8Array(n), sell:new Uint8Array(n), cover:new Uint8Array(n)};
+  let pos = 0;
+  for (let i = 0; i < n; i++){
+    const rb = (C[i]>w[i] && C[i]>m[i] && H[i]>d[i]) || (H[i]>w[i] && C[i]>d[i]) || (H[i]>m[i] && C[i]>d[i]);
+    const rs = (C[i]<w[i] && C[i]<m[i] && L[i]<d[i]) || (L[i]<w[i] && C[i]<d[i]) || (L[i]<m[i] && C[i]<d[i]);
+    if (pos === 0){ if (rb){ S.buy[i]=1; pos=1; } else if (rs){ S.short[i]=1; pos=-1; } }
+    else if (pos === 1 && rs){ S.sell[i]=1; pos=0; }
+    else if (pos === -1 && rb){ S.cover[i]=1; pos=0; }
+  }
+  return S;
+}
+function backtest(b, S, tp, sl){
+  let pos = 0, entry = 0, ei = 0, stop = 0, tgt = 0, bal = 0; const eq = new Float64Array(b.length), tr = [];
+  for (let i = 0; i < b.length; i++){
+    const x = b[i];
+    if (pos === 0){
+      if (S.buy[i] || S.short[i]){ pos = S.buy[i] ? 1 : -1; entry = x.c; ei = i; stop = entry - pos*sl; tgt = entry + pos*tp; bal -= COMM; }
+    } else {
+      const hitSl = pos===1 ? x.l<=stop : x.h>=stop, hitTp = pos===1 ? x.h>=tgt : x.l<=tgt, sig = pos===1 ? S.sell[i] : S.cover[i];
+      if (hitSl || hitTp || sig){
+        let px, why;
+        if (hitSl){ px = pos===1 ? Math.min(stop, x.o) : Math.max(stop, x.o); why = 'SL'; }
+        else if (hitTp){ px = pos===1 ? (x.o>=tgt ? x.o : tgt) : (x.o<=tgt ? x.o : tgt); why = 'TP'; }
+        else { px = x.c; why = 'Sygnał'; }
+        const pts = (px - entry)*pos; bal += pts*PV - COMM;
+        tr.push({e:b[ei].t, x:x.t, ei, xi:i, side: pos===1?'LONG':'SHORT', ep:entry, xp:px, tp:tgt, sl:stop, pts, cash: pts*PV - 2*COMM, why});
+        pos = 0;
+      }
+    }
+    eq[i] = bal;
+  }
+  return {tr, eq, open: pos ? {side: pos===1?'LONG':'SHORT', ei, ep:entry, tp:tgt, sl:stop} : null};
+}
+function stats(r){
+  const t = r.tr, wins = t.filter(x=>x.cash>0), gp = wins.reduce((a,x)=>a+x.cash,0), gl = -t.filter(x=>x.cash<0).reduce((a,x)=>a+x.cash,0);
+  let pk = -Infinity, dd = 0; for (const v of r.eq){ if (v>pk) pk=v; if (v-pk<dd) dd=v-pk; }
+  return {n:t.length, win: t.length ? 100*wins.length/t.length : 0, net: t.reduce((a,x)=>a+x.cash,0), pf: gl>0 ? gp/gl : (gp>0?999:0), dd, comm: t.length*2*COMM};
+}
+function fitness(s){
+  const pen = 1/(1 + s.comm/(Math.abs(s.net)+1e-9));
+  return s.net*Math.max(0.01,s.pf)*(s.win/100)*pen/(1+Math.abs(s.dd)**1.5);
+}
+function lastEvent(S, b){
+  for (let i = b.length-1; i >= 0; i--){
+    const k = S.buy[i]?'BUY':S.short[i]?'SHORT':S.sell[i]?'SELL':S.cover[i]?'COVER':null;
+    if (k) return {k, i, px:b[i].c, t:b[i].t, fresh: i===b.length-1};
+  }
+  return null;
+}
+
+/* ---------- wskaźniki do analizy ---------- */
+function sma(a, p, i){ if (i<p-1) return NaN; let s=0; for (let j=i-p+1;j<=i;j++) s+=a[j]; return s/p; }
+function indicators(b){
+  const C = b.map(x=>x.c), i = b.length-1;
+  let g=0, l=0; for (let j=Math.max(1,i-13); j<=i; j++){ const d=C[j]-C[j-1]; if (d>0) g+=d; else l-=d; }
+  const rsi = l===0 ? 100 : 100 - 100/(1+g/l);
+  let atr=0, k=0; for (let j=Math.max(1,i-13); j<=i; j++){ const x=b[j]; atr+=Math.max(x.h-x.l, Math.abs(x.h-b[j-1].c), Math.abs(x.l-b[j-1].c)); k++; }
+  const hi = Math.max(...b.slice(-100).map(x=>x.h)), lo = Math.min(...b.slice(-100).map(x=>x.l));
+  return {rsi, atr: atr/k, ma20: sma(C,20,i), ma50: sma(C,50,i), ma100: sma(C,100,i), hi100: hi, lo100: lo};
+}
+
+/* ---------- formatowanie ---------- */
+const fmt = (v, d=0) => isFinite(v) ? v.toLocaleString('pl-PL',{minimumFractionDigits:d, maximumFractionDigits:d}) : '—';
+const fdt = t => { const d = new Date(t); const p = n => String(n).padStart(2,'0'); return `${p(d.getUTCDate())}.${p(d.getUTCMonth()+1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
+const P = () => ({iv:$('iv').value, tp:+$('tp').value||40, sl:+$('sl').value||20, no:+$('no').value||7, m1:+$('m1').value||1, m2:+$('m2').value||1, bars:Math.max(40, Math.min(600, +$('bars').value||150))});
+
+/* ---------- przeliczenie i widok ---------- */
+function run(){
+  if (!RAW.length) return;
+  const p = P(); store.set('fw20m_params', JSON.stringify(p));
+  B = resample(RAW, p.iv);
+  const S = signals(B, p.no, p.m1, p.m2), bt = backtest(B, S, p.tp, p.sl), st = stats(bt), ev = lastEvent(S, B);
+  R = {p, S, bt, st, ev};
+  const band = $('sigBand'); band.className = 'band sig ' + (!ev ? 'flat' : ev.k==='BUY' ? '' : ev.k==='SHORT' ? 'short' : 'flat');
+  $('instr').textContent = `${sym.toUpperCase()} · ${p.iv} · ${B.length} świec · do ${fdt(B[B.length-1].t)}`;
+  $('sigTitle').textContent = !ev ? 'Brak sygnału' : ev.k==='BUY' ? 'Strategia: LONG' : ev.k==='SHORT' ? 'Strategia: SHORT' : 'Strategia bez pozycji';
+  $('sigBig').textContent = fmt(B[B.length-1].c);
+  const op = bt.open;
+  $('sigSub').textContent = (op ? `Otwarta pozycja ${op.side} od ${fmt(op.ep)} · TP ${fmt(op.tp)} · SL ${fmt(op.sl)} · ` : 'Backtest bez otwartej pozycji · ') +
+    (ev ? `ostatni sygnał: ${ev.k} @ ${fmt(ev.px)} (${fdt(ev.t)})${ev.fresh ? ' — na bieżącej świecy' : ''}` : 'brak sygnałów');
+  const figs = [['Wynik netto', fmt(st.net)+' zł', st.net>=0?'pos':'neg'], ['Transakcje', fmt(st.n)], ['Win rate', fmt(st.win,1)+'%'],
+    ['Profit factor', fmt(st.pf,2)], ['Max DD', fmt(st.dd)+' zł', 'neg'], ['Prowizje', fmt(st.comm)+' zł']];
+  $('figs').innerHTML = figs.map(f => `<div><span>${f[0]}</span><b class="${f[2]||''}">${esc(f[1])}</b></div>`).join('');
+  const last = bt.tr.slice(-25).reverse();
+  $('trades').innerHTML = last.length ? `<table><thead><tr><th>Wejście</th><th>Strona</th><th>Cena</th><th>TP</th><th>SL</th><th>Wyjście</th><th>Pkt</th><th>Zł netto</th><th>Powód</th></tr></thead><tbody>` +
+    last.map(t => `<tr><td>${fdt(t.e)}</td><td>${t.side}</td><td>${fmt(t.ep)}</td><td>${fmt(t.tp)}</td><td>${fmt(t.sl)}</td><td>${fmt(t.xp)}</td><td class="${t.pts>=0?'pos':'neg'}">${fmt(t.pts,1)}</td><td class="${t.cash>=0?'pos':'neg'}">${fmt(t.cash)}</td><td>${t.why}</td></tr>`).join('') + '</tbody></table>' : '<p class="note">Brak transakcji.</p>';
+  drawAll();
+}
+
+function setupCanvas(cv){
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); return {g, W:r.width, H:r.height};
+}
+const css = n => getComputedStyle(document.body).getPropertyValue(n).trim() || '#888';
+let view = null;
+function drawCandles(){
+  const cv = $('cv'); if (!R) return; const {g, W, H} = setupCanvas(cv);
+  const n = Math.min(R.p.bars, B.length), s = B.length - n, bars = B.slice(s), padR = 54, padT = 14, padB = 22, cw = (W - padR) / n;
+  let hi = -Infinity, lo = Infinity; for (const b of bars){ hi = Math.max(hi,b.h); lo = Math.min(lo,b.l); }
+  const m = (hi-lo)*0.06 || 1; hi += m; lo -= m;
+  const y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  g.clearRect(0,0,W,H); g.font = '11px Inter,sans-serif'; g.fillStyle = css('--mut'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+  for (let k = 0; k <= 4; k++){ const v = lo + (hi-lo)*k/4, yy = Math.round(y(v))+.5; g.beginPath(); g.moveTo(0,yy); g.lineTo(W-padR,yy); g.stroke(); g.fillText(fmt(v), W-padR+6, yy+4); }
+  const line = (arr, col, dash) => { g.strokeStyle = col; g.setLineDash(dash); g.beginPath(); let on = false;
+    for (let i = 0; i < n; i++){ const v = arr[s+i]; if (!isFinite(v)){ on=false; continue; } const xx = i*cw + cw/2; on ? g.lineTo(xx, y(v)) : g.moveTo(xx, y(v)); on = true; } g.stroke(); g.setLineDash([]); };
+  line(R.S.m, '#8a7bd8', [4,3]); line(R.S.w, '#d89b2b', [4,3]); line(R.S.d, css('--mut'), []);
+  const bw = Math.max(1, cw*0.65);
+  bars.forEach((b, i) => { const xx = i*cw + cw/2, col = b.c >= b.o ? '#00a862' : '#e5484d'; g.strokeStyle = col; g.fillStyle = col;
+    g.beginPath(); g.moveTo(xx, y(b.h)); g.lineTo(xx, y(b.l)); g.stroke();
+    const t = y(Math.max(b.o,b.c)), hh = Math.max(1, Math.abs(y(b.o)-y(b.c))); g.fillRect(xx-bw/2, t, bw, hh); });
+  const tri = (xx, yy, up, col) => { const z = Math.max(5, Math.min(9, cw*0.9)); g.fillStyle = col; g.beginPath();
+    if (up){ g.moveTo(xx, yy); g.lineTo(xx-z, yy+z*1.4); g.lineTo(xx+z, yy+z*1.4); } else { g.moveTo(xx, yy); g.lineTo(xx-z, yy-z*1.4); g.lineTo(xx+z, yy-z*1.4); } g.fill(); };
+  for (let i = 0; i < n; i++){ const k = s+i, xx = i*cw + cw/2, b = B[k];
+    if (R.S.buy[k]) tri(xx, y(b.l)+4, true, '#00a862');
+    if (R.S.short[k]) tri(xx, y(b.h)-4, false, '#e5484d'); }
+  drawLevels(g, s, n, cw, y, W, padR, lo, hi);
+  g.fillStyle = css('--mut'); g.fillText(fdt(bars[0].t).slice(0,10), 4, H-6); const lt = fdt(bars[n-1].t); g.fillText(lt, Math.max(80, W-padR-g.measureText(lt).width-4), H-6);
+  view = {s, n, cw, padR};
+}
+/* poziomy TP/SL, wejście i wyjścia transakcji w widocznym oknie */
+function drawLevels(g, s, n, cw, y, W, padR, lo, hi){
+  const end = s + n - 1, X = k => (k - s)*cw + cw/2, inR = v => v >= lo && v <= hi;
+  const rows = R.bt.tr.filter(t => t.xi >= s && t.ei <= end).map(t => ({...t, open:false}));
+  if (R.bt.open && R.bt.open.ei <= end) rows.push({...R.bt.open, xi:end, open:true});
+  g.font = '10px Inter,sans-serif'; g.textBaseline = 'middle';
+  const used = [];
+  const label = (txt, x, yy, col) => {            // etykieta bez nachodzenia na poprzednie
+    const w = g.measureText(txt).width + 6; let ty = yy;
+    for (let k = 0; k < 6 && used.some(u => Math.abs(u.y - ty) < 11 && x - w < u.x2 && x > u.x1); k++) ty += (k % 2 ? 12*k : -12*k);
+    used.push({x1:x - w, x2:x, y:ty});
+    g.fillStyle = css('--card'); g.globalAlpha = .85; g.fillRect(x - w, ty - 7, w, 14); g.globalAlpha = 1;
+    g.fillStyle = col; g.textAlign = 'right'; g.fillText(txt, x - 3, ty);
+  };
+  for (const r of rows){
+    const x1 = X(Math.max(r.ei, s)), x2 = X(Math.min(r.xi, end));
+    const line = (v, col, dash) => { if (!inR(v)) return; g.strokeStyle = col; g.setLineDash(dash); g.lineWidth = 1.3; g.beginPath(); g.moveTo(x1, y(v)); g.lineTo(x2, y(v)); g.stroke(); g.setLineDash([]); g.lineWidth = 1; };
+    line(r.tp, '#00a862', [5,3]); line(r.sl, '#e5484d', [5,3]); line(r.ep, css('--mut'), [2,3]);
+    const lx = Math.min(x2 + (r.open ? 0 : cw/2), W - padR - 2), tag = r.open ? ' (otwarta)' : '';
+    const showLbl = r.open || r.xi >= end - Math.round(n*0.6);   // podpisy dla nowszych transakcji
+    if (showLbl){ if (inR(r.tp)) label('TP ' + fmt(r.tp) + tag, lx, y(r.tp), '#00a862'); if (inR(r.sl)) label('SL ' + fmt(r.sl) + tag, lx, y(r.sl), '#e5484d'); }
+    if (!r.open && r.xi <= end && inR(r.xp)){
+      const xx = X(r.xi), yy = y(r.xp), z = Math.max(3, Math.min(6, cw/2)), col = r.cash > 0 ? '#00a862' : '#e5484d';
+      g.strokeStyle = col; g.lineWidth = 2.2; g.beginPath(); g.moveTo(xx-z, yy-z); g.lineTo(xx+z, yy+z); g.moveTo(xx+z, yy-z); g.lineTo(xx-z, yy+z); g.stroke(); g.lineWidth = 1;
+      if (showLbl){ const t = (r.why === 'Sygnał' ? 'SYG' : r.why) + ' ' + (r.pts >= 0 ? '+' : '') + fmt(r.pts); g.fillStyle = col; g.textAlign = 'center';
+        g.fillText(t, xx, yy + (r.side === 'LONG' ? 14 : -14)); }
+    }
+  }
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+}
+function drawEquity(){
+  const cv = $('eq'); if (!R) return; const {g, W, H} = setupCanvas(cv), e = R.bt.eq, n = e.length; g.clearRect(0,0,W,H); if (n < 2) return;
+  let hi = Math.max(0, ...e), lo = Math.min(0, ...e); const m = (hi-lo)*.08 || 1; hi += m; lo -= m;
+  const x = i => i/(n-1)*(W-54), y = v => 8 + (hi-v)/(hi-lo)*(H-16);
+  g.strokeStyle = css('--line'); g.beginPath(); g.moveTo(0, y(0)); g.lineTo(W-54, y(0)); g.stroke();
+  g.fillStyle = 'rgba(229,72,77,.18)'; let pk = -Infinity; g.beginPath(); g.moveTo(0, y(e[0]));
+  for (let i = 0; i < n; i++){ pk = Math.max(pk, e[i]); g.lineTo(x(i), y(pk)); } for (let i = n-1; i >= 0; i--) g.lineTo(x(i), y(e[i])); g.fill();
+  g.strokeStyle = '#00a862'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < n; i += Math.max(1, Math.floor(n/1500))) i ? g.lineTo(x(i), y(e[i])) : g.moveTo(x(i), y(e[i])); g.lineTo(x(n-1), y(e[n-1])); g.stroke(); g.lineWidth = 1;
+  g.fillStyle = css('--mut'); g.font = '11px Inter,sans-serif'; g.fillText(fmt(hi-m), W-50, 14); g.fillText(fmt(lo+m), W-50, H-4);
+}
+function drawAll(){ drawCandles(); drawEquity(); }
+const ro = new ResizeObserver(() => drawAll()); ro.observe($('cv')); ro.observe($('eq'));
+$('cv').addEventListener('pointerdown', ev => tipAt(ev)); $('cv').addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse') tipAt(ev); });
+function tipAt(ev){
+  if (!view) return; const r = $('cv').getBoundingClientRect(), i = Math.floor((ev.clientX - r.left) / view.cw); if (i < 0 || i >= view.n) return;
+  const k = view.s + i, b = B[k], tag = R.S.buy[k]?' · BUY':R.S.short[k]?' · SHORT':R.S.sell[k]?' · SELL':R.S.cover[k]?' · COVER':'';
+  $('tip').textContent = `${fdt(b.t)}  O ${fmt(b.o)}  H ${fmt(b.h)}  L ${fmt(b.l)}  C ${fmt(b.c)}  Vol ${fmt(b.v)}  TBR ${fmt(R.S.d[k])}${tag}`;
+}
+
+/* ---------- optymalizacja ---------- */
+$('opt').addEventListener('click', () => {
+  if (!B) return; const btn = $('opt'); btn.disabled = true;
+  const p = P(), combos = [];
+  for (const tp of [20,40,60,80]) for (const sl of [10,20,30,40]) for (const no of [5,7,10,14]) for (const m1 of [1,2,3]) for (const m2 of [2,4,6]) combos.push({tp,sl,no,m1,m2});
+  const res = []; let k = 0, cache = {};
+  const step = () => {
+    const end = Math.min(combos.length, k + 24);
+    for (; k < end; k++){ const c = combos[k], key = c.no+'_'+c.m1+'_'+c.m2;
+      const S = cache[key] || (cache[key] = signals(B, c.no, c.m1, c.m2)); const s = stats(backtest(B, S, c.tp, c.sl));
+      if (s.n >= 5) res.push({...c, ...s, fit: fitness(s)}); }
+    $('optInfo').textContent = `Liczę… ${k}/${combos.length}`;
+    if (k < combos.length) return setTimeout(step, 0);
+    res.sort((a,b) => b.fit - a.fit); btn.disabled = false;
+    $('optInfo').textContent = `Gotowe na ${p.iv}. Uwaga: najlepszy wynik na historii zwykle słabnie na nowych danych.`;
+    $('optTbl').innerHTML = res.length ? `<table><thead><tr><th>TP/SL</th><th>no·m1·m2</th><th>Netto</th><th>Win%</th><th>PF</th><th></th></tr></thead><tbody>` +
+      res.slice(0,5).map((r,i) => `<tr><td>${r.tp}/${r.sl}</td><td>${r.no}·${r.m1}·${r.m2}</td><td class="${r.net>=0?'pos':'neg'}">${fmt(r.net)}</td><td>${fmt(r.win,0)}</td><td>${fmt(r.pf,2)}</td><td><button class="ghost" data-i="${i}" style="min-height:36px;padding:4px 10px">Użyj</button></td></tr>`).join('') + '</tbody></table>' : '<p class="note">Brak wyników.</p>';
+    $('optTbl').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const r = res[+b.dataset.i]; ['tp','sl','no','m1','m2'].forEach(f => $(f).value = r[f]); run(); }));
+  };
+  step();
+});
+
+/* ---------- wczytywanie ---------- */
+async function loadFile(f){
+  sym = ($('sym').value || 'fw20').trim().toLowerCase(); $('loadInfo').textContent = 'Wczytywanie…';
+  try {
+    const text = /\.zip$/i.test(f.name) ? await readZip(f, sym) : await f.text();
+    const rows = parseText(text); if (!rows.length) throw new Error('Plik nie zawiera świec');
+    if (!/\.zip$/i.test(f.name)) { const m = f.name.toLowerCase().match(/^([a-z0-9]+)\.(txt|csv)$/); if (m) sym = m[1]; }
+    RAW = rows; $('loadInfo').textContent = `Wczytano ${rows.length} świec (${fdt(rows[0].t)} – ${fdt(rows[rows.length-1].t)}).`; run();
+  } catch (e) { $('loadInfo').textContent = 'Błąd: ' + e.message; }
+}
+$('file').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+['iv','tp','sl','no','m1','m2','bars'].forEach(id => $(id).addEventListener('change', run));
+
+/* ---------- Claude ---------- */
+function buildPrompt(){
+  const p = R.p, ind = indicators(B), st = R.st, ev = R.ev, i = B.length-1, last = B.slice(-60);
+  const candles = last.map(b => `${fdt(b.t)},${b.o},${b.h},${b.l},${b.c},${b.v}`).join('\n');
+  const trades = R.bt.tr.slice(-10).map(t => `${fdt(t.e)} ${t.side} ${t.ep}->${t.xp} ${t.pts.toFixed(1)} pkt ${t.why}`).join('\n');
+  return `Jesteś analitykiem technicznym rynku terminowego GPW. Odpowiadaj po polsku, zwięźle, w Markdown z nagłówkami ##.
+Instrument: ${sym.toUpperCase()} (kontrakt FW20, 1 pkt = 20 zł, prowizja 9 zł za stronę). Interwał: ${p.iv}.
+
+Strategia TBR (breakout z trailing stop): parametry TP=${p.tp} pkt, SL=${p.sl} pkt, no=${p.no}, mul1=${p.m1}, mul2=${p.m2}.
+Poziomy TBR na ostatniej świecy: krótki=${fmt(R.S.d[i])}, średni=${fmt(R.S.w[i])}, długi=${fmt(R.S.m[i])}.
+Stan strategii: ${ev ? `${ev.k} @ ${ev.px} (${fdt(ev.t)})${ev.fresh?' — na bieżącej świecy':''}` : 'brak sygnału'}.
+Wskaźniki: RSI14=${fmt(ind.rsi,1)}, ATR14=${fmt(ind.atr,1)} pkt, MA20=${fmt(ind.ma20,1)}, MA50=${fmt(ind.ma50,1)}, MA100=${fmt(ind.ma100,1)}, max/min 100 świec=${ind.hi100}/${ind.lo100}.
+Backtest na ${B.length} świecach: ${st.n} transakcji, win rate ${fmt(st.win,1)}%, wynik netto ${fmt(st.net)} zł, PF ${fmt(st.pf,2)}, max DD ${fmt(st.dd)} zł.
+Ostatnie transakcje:
+${trades || 'brak'}
+
+Ostatnie 60 świec (data,open,high,low,close,wolumen):
+${candles}
+
+Zadanie:
+## Sytuacja — trend i siła ruchu na tym interwale (2–3 zdania).
+## Poziomy — najważniejsze wsparcia i opory z liczbami, w tym poziomy TBR.
+## Sygnał strategii — czy obecny stan strategii jest zgodny z obrazem rynku, co go wzmacnia lub osłabia.
+## Scenariusze — wzrostowy i spadkowy: co musiałoby się stać i gdzie strategia zmieniłaby stan.
+## Ryzyko — zmienność (ATR) wobec SL/TP, ocena wyników backtestu (czy liczba transakcji wystarcza do wniosków).
+${$('q').value.trim() ? '## Pytanie użytkownika: ' + $('q').value.trim() : ''}
+Nie wydawaj poleceń kupna ani sprzedaży; opisz sytuację i ryzyka, decyzja należy do tradera.`;
+}
+function md(text){
+  const out = []; let inList = false;
+  for (const raw of String(text).split('\n')){
+    let l = esc(raw).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    if (/^\s*[-*] /.test(raw)){ if (!inList){ out.push('<ul>'); inList = true; } out.push('<li>' + l.replace(/^\s*[-*] /,'') + '</li>'); continue; }
+    if (inList){ out.push('</ul>'); inList = false; }
+    if (/^#{1,4} /.test(raw)) out.push('<h4>' + l.replace(/^#{1,4} /,'') + '</h4>'); else if (raw.trim()) out.push('<p>' + l + '</p>');
+  }
+  if (inList) out.push('</ul>'); return out.join('');
+}
+let sampleFn = null;
+let tries = 0;
+(function detect(){
+  if (window.claude && typeof window.claude.use === 'function'){
+    window.claude.use('sample').then(s => { sampleFn = s; if (!s && mode === 'acc') setMode('key'); }).catch(() => { if (mode === 'acc') setMode('key'); });
+  } else if (++tries < 10) setTimeout(detect, 300);
+  else if (mode === 'acc') setMode('key');
+})();
+function setMode(m){
+  mode = m; $('mAcc').setAttribute('aria-pressed', m==='acc'); $('mKey').setAttribute('aria-pressed', m==='key'); $('keyBox').hidden = m !== 'key';
+  store.set('fw20m_mode', m);
+}
+$('mAcc').addEventListener('click', () => setMode('acc')); $('mKey').addEventListener('click', () => setMode('key'));
+$('remember').addEventListener('change', () => { if ($('remember').checked) store.set('fw20m_key', $('key').value); else store.del('fw20m_key'); });
+$('key').addEventListener('change', () => { if ($('remember').checked) store.set('fw20m_key', $('key').value); });
+$('model').addEventListener('change', () => store.set('fw20m_model', $('model').value));
+$('stop').addEventListener('click', () => abortCtl && abortCtl.abort());
+$('ask').addEventListener('click', async () => {
+  if (!R) return; const out = $('aiOut'), info = $('aiInfo'), prompt = buildPrompt();
+  abortCtl = new AbortController(); $('ask').disabled = true; $('stop').hidden = false; info.textContent = 'Claude analizuje…'; out.innerHTML = '<p class="note">Czekam na odpowiedź…</p>';
+  try {
+    if (mode === 'acc'){
+      if (!sampleFn) throw new Error('Claude z konta działa tylko na stronie otwartej w claude.ai. Przełącz na „Klucz API”.');
+      const r = await sampleFn(prompt, {signal: abortCtl.signal, modelTier: 'default', onText: ({text}) => { out.innerHTML = md(text); }});
+      out.innerHTML = md(r.text);
+    } else {
+      const key = $('key').value.trim(); if (!key) throw new Error('Wpisz klucz API Anthropic.');
+      let res;
+      try {
+        res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', signal: abortCtl.signal,
+          headers: {'content-type':'application/json', 'x-api-key': key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
+          body: JSON.stringify({model: $('model').value, max_tokens: 2000, messages: [{role:'user', content: prompt}]})});
+      } catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Brak połączenia z api.anthropic.com. Na claude.ai jest ono zablokowane — użyj „Claude (konto)” albo otwórz plik z własnego hostingu.'); }
+      const data = await res.json();
+      if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+      out.innerHTML = md((data.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n'));
+    }
+    info.textContent = `Analiza z ${fdt(B[B.length-1].t)} · nie jest rekomendacją inwestycyjną`;
+  } catch (e) {
+    info.textContent = ''; if (e.name === 'AbortError' || e.code === 'aborted'){ out.innerHTML = '<p class="note">Przerwano.</p>'; }
+    else if (e.code === 'not_granted'){ out.innerHTML = '<p class="note">Brak zgody na użycie Claude na tej stronie.</p>'; }
+    else if (e.code === 'rate_limited'){ out.innerHTML = '<p class="note">Limit zapytań — spróbuj za chwilę.</p>'; }
+    else out.innerHTML = '<p class="neg">' + esc(e.message || String(e)) + '</p>';
+  } finally { $('ask').disabled = false; $('stop').hidden = true; }
+});
+
+/* ---------- start ---------- */
+try { const s = JSON.parse(store.get('fw20m_params') || 'null'); if (s) ['iv','tp','sl','no','m1','m2','bars'].forEach(f => { if (s[f] != null) $(f).value = s[f]; }); } catch (e) {}
+const k0 = store.get('fw20m_key'); if (k0){ $('key').value = k0; $('remember').checked = true; }
+const m0 = store.get('fw20m_model'); if (m0) $('model').value = m0;
+if (store.get('fw20m_mode') === 'key') setMode('key');
+fetch('fw20.csv').then(r => r.ok ? r.text() : Promise.reject()).then(t => { RAW = parseText(t); $('loadInfo').textContent = `Dane startowe: ${RAW.length} świec. Możesz wczytać nowszy plik.`; run(); })
+  .catch(() => { $('instr').textContent = 'FW20 · brak danych'; $('sigSub').textContent = 'Wczytaj plik .txt lub ZIP ze stooq w sekcji „Wczytaj dane”.'; });
+}
+</script>
+</body>
+</html>

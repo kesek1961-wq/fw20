@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>FW20 – sygnały</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #1b1e24;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #68a5ff;
+      --green: #34d399;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      padding-bottom: 40px;
+    }
+    .app { max-width: 480px; margin: 0 auto; display: grid; gap: 14px; }
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      background: transparent; border: 0; color: var(--muted);
+      font-size: 22px; cursor: pointer; padding: 6px;
+    }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .tile {
+      background: var(--card); border-radius: 14px; padding: 14px 8px;
+      text-align: center; border: 1px solid var(--border);
+    }
+    .tile .val { font-weight: 700; font-size: 18px; }
+    .tile .lbl { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .btn {
+      width: 100%; border: 0; border-radius: 14px; padding: 16px;
+      font-size: 17px; font-weight: 600; background: var(--accent);
+      color: #0b1628; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; gap: 8px;
+    }
+    .btn:disabled { opacity: 0.5; }
+    .btn-secondary {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 14px; border-radius: 10px; font-size: 14px; cursor: pointer;
+    }
+    .section-title { font-size: 18px; font-weight: 700; margin: 6px 0 0; }
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px;
+      border: 1px solid var(--border);
+    }
+    .signal-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .signal { font-weight: 800; font-size: 18px; letter-spacing: 0.5px; }
+    .signal.LONG { color: var(--green); }
+    .signal.SHORT { color: var(--red); }
+    .signal.HOLD { color: var(--amber); }
+    .meta { color: var(--muted); font-size: 14px; }
+    .ok-tag { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .rows { margin-top: 12px; }
+    .row {
+      display: flex; justify-content: space-between; padding: 7px 0;
+      border-bottom: 1px solid var(--border); font-size: 15px;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row span { color: var(--muted); }
+    .desc { line-height: 1.5; font-size: 14px; color: #d1d5db; margin: 12px 0 0; white-space: pre-line; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .previews { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .previews img { width: 100%; max-height: 140px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+    .settings { display: grid; gap: 10px; }
+    .settings input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #12151b; color: var(--text); font-size: 14px;
+    }
+    .settings label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+    .badge { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(251,191,36,.15); color: var(--amber); }
+    .disclaimer { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>📊 FW20 – sygnały</h1>
+      <button class="icon-btn" id="settingsBtn" title="Ustawienia">⚙️</button>
+    </div>
+
+    <div class="card settings" id="settingsPanel" hidden>
+      <div>
+        <label for="apiUrl">Adres backendu API (zostaw puste dla trybu DEMO)</label>
+        <input id="apiUrl" type="url" placeholder="https://twoj-serwer.pl/analyze" />
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-secondary" id="saveSettings" style="flex:1;">Zapisz</button>
+        <button class="btn-secondary" id="resetDemo">Wyczyść historię</button>
+      </div>
+      <div class="muted">W trybie bez serwera aplikacja działa lokalnie jako interaktywny podgląd (dane przykładowe zapisywane w pamięci przeglądarki).</div>
+    </div>
+
+    <div class="grid3">
+      <div class="tile"><div class="val" id="sToday">0/2</div><div class="lbl">Dziś</div></div>
+      <div class="tile"><div class="val" id="sWinrate">–</div><div class="lbl">Skuteczność</div></div>
+      <div class="tile"><div class="val" id="sSumR">0.00R</div><div class="lbl">Suma R</div></div>
+      <div class="tile"><div class="val" id="sOpen">0</div><div class="lbl">Otwarte</div></div>
+      <div class="tile"><div class="val" id="sLiveR">0.00R</div><div class="lbl">P/L live R</div></div>
+      <div class="tile"><div class="val" id="sLivePln">0 zł</div><div class="lbl">P/L live zł</div></div>
+      <div class="tile"><div class="val" id="sValid">0</div><div class="lbl">Ważne</div></div>
+      <div class="tile"><div class="val" id="sLong">0</div><div class="lbl">LONG</div></div>
+      <div class="tile"><div class="val" id="sShort">0</div><div class="lbl">SHORT</div></div>
+    </div>
+
+    <input id="files" type="file" accept="image/*" multiple hidden />
+    <button class="btn" id="pickBtn">📷 Wybierz 1–2 screeny i analizuj</button>
+    <div class="muted" id="status">Gotowy. Bez podanego API działa w trybie DEMO.</div>
+    <div class="previews" id="previews" hidden></div>
+
+    <div class="section-title">Wyniki</div>
+    <div id="results"></div>
+
+    <div class="disclaimer">
+      Narzędzie edukacyjne i prototyp interfejsu. Sama analiza zrzutu ekranu nie stanowi rekomendacji inwestycyjnej.
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "fw20_signals_state_v1";
+    const API_KEY = "fw20_api_url_v1";
+
+    const DEFAULT_STATE = {
+      stats: {
+        today: "0/2",
+        winrate: "58%",
+        sumR: "+17.33R",
+        open: 3,
+        liveR: "-3.02R",
+        livePln: "-1240 zł",
+        valid: 52,
+        long: 16,
+        short: 36
+      },
+      results: [
+        {
+          side: "LONG",
+          instrument: "FW20H2720",
+          timeframe: "15m",
+          ts: "12-23 09:06",
+          status: "OK",
+          entry: "4124",
+          sl: "4108",
+          tp: "4150",
+          rr: "1.63",
+          confidence: "srednia",
+          htf_bias: "wzrostowy",
+          analysis: "Na 1H wyraźny impuls wzrostowy od ~3960 do ~4150, struktura HH/HL, cena konsoliduje blisko szczytów – trend jednoznacznie wzrostowy.\n\nNa 15m cena po impulsie do 4150 wykonała korektę do okolic 4096-4100, następnie odbiła tworząc wyższy dołek (~4108-4112) i zmierza ku poprzedniemu szczytowi – mikrostruktura HH/HL sprzyja longowi na pullbacku do strefy 4120-4124.",
+          demo: true
+        }
+      ]
+    };
+
+    const $ = id => document.getElementById(id);
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return structuredClone(DEFAULT_STATE);
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+
+    function render() {
+      const s = state.stats;
+      $("sToday").textContent = s.today;
+      $("sWinrate").textContent = s.winrate;
+      $("sSumR").textContent = s.sumR;
+      $("sOpen").textContent = s.open;
+      $("sLiveR").textContent = s.liveR;
+      $("sLivePln").textContent = s.livePln;
+      $("sValid").textContent = s.valid;
+      $("sLong").textContent = s.long;
+      $("sShort").textContent = s.short;
+
+      const wrap = $("results");
+      wrap.innerHTML = "";
+      state.results.forEach(d => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.marginBottom = "12px";
+        const side = (d.side || "HOLD").toUpperCase();
+        card.innerHTML = `
+          <div class="signal-head">
+            <span class="signal ${side}">${side}</span>
+            <span class="meta">${d.instrument || ""} ${d.timeframe || ""} · ${d.ts || ""}</span>
+            ${d.demo ? '<span class="badge">DEMO</span>' : ""}
+          </div>
+          <div class="ok-tag">${d.status || "OK"}</div>
+          <div class="rows">
+            <div class="row"><span>Entry</span><strong>${d.entry ?? "–"}</strong></div>
+            <div class="row"><span>SL</span><strong>${d.sl ?? "–"}</strong></div>
+            <div class="row"><span>TP</span><strong>${d.tp ?? "–"}</strong></div>
+            <div class="row"><span>RR</span><strong>${d.rr ?? "–"}</strong></div>
+            <div class="row"><span>Pewność</span><strong>${d.confidence ?? "–"}</strong></div>
+            <div class="row"><span>Wyższy interwał</span><strong>${d.htf_bias ?? "–"}</strong></div>
+          </div>
+          <p class="desc">${d.analysis || ""}</p>
+        `;
+        wrap.appendChild(card);
+      });
+    }
+
+    $("settingsBtn").onclick = () => {
+      const p = $("settingsPanel");
+      p.hidden = !p.hidden;
+      $("apiUrl").value = localStorage.getItem(API_KEY) || "";
+    };
+
+    $("saveSettings").onclick = () => {
+      localStorage.setItem(API_KEY, $("apiUrl").value.trim());
+      $("settingsPanel").hidden = true;
+      $("status").textContent = $("apiUrl").value.trim()
+        ? "Zapisano adres API."
+        : "Tryb DEMO (brak adresu API).";
+    };
+
+    $("resetDemo").onclick = () => {
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      render();
+      $("status").textContent = "Przywrócono dane przykładowe.";
+    };
+
+    $("pickBtn").onclick = () => $("files").click();
+
+    $("files").onchange = async () => {
+      const chosen = Array.from($("files").files || []).slice(0, 2);
+      if (!chosen.length) return;
+
+      const prev = $("previews");
+      prev.innerHTML = "";
+      prev.hidden = false;
+      chosen.forEach(file => {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(file);
+        prev.appendChild(img);
+      });
+
+      const apiUrl = (localStorage.getItem(API_KEY) || "").trim();
+      $("pickBtn").disabled = true;
+
+      if (!apiUrl) {
+        $("status").textContent = `Tryb DEMO: wczytano ${chosen.length} screen(y) (brak podpiętego API).`;
+        setTimeout(() => {
+          const now = new Date();
+          const ts = `${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+          state.results.unshift({
+            side: "HOLD",
+            instrument: "TEST",
+            timeframe: chosen.length === 2 ? "1H + 15m" : "15m",
+            ts,
+            status: "DEMO (podłącz backend w ⚙️)",
+            entry: "–",
+            sl: "–",
+            tp: "–",
+            rr: "–",
+            confidence: "niska",
+            htf_bias: "nieznany",
+            analysis: `Wczytano ${chosen.length} plik(i). Aby otrzymać prawdziwą analizę AI ze screenów, kliknij ikonę koła zębatego (⚙️) w prawym górnym rogu i wpisz adres swojego backendu (np. FastAPI z modelem wizyjnym).`,
+            demo: true
+          });
+          saveState();
+          render();
+          $("pickBtn").disabled = false;
+          $("files").value = "";
+        }, 400);
+        return;
+      }
+
+      $("status").textContent = `Wysyłam ${chosen.length} screen(y) do API...`;
+      const fd = new FormData();
+      chosen.forEach(f => fd.append("files", f));
+
+      try {
+        const res = await fetch(apiUrl, { method: "POST", body: fd });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        state.results.unshift(d);
+        if (d.side === "LONG") state.stats.long++;
+        if (d.side === "SHORT") state.stats.short++;
+        state.stats.valid++;
+        saveState();
+        render();
+        $("status").textContent = "Analiza zakończona.";
+      } catch (e) {
+        $("status").textContent = "Błąd połączenia z API: " + e.message;
+      } finally {
+        $("pickBtn").disabled = false;
+        $("files").value = "";
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>
